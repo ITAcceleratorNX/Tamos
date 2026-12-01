@@ -48,8 +48,6 @@ export function PhysTechAppStateProvider({ children }) {
   const [coins, setCoins] = useState(64);
   const [aiAnswers, setAi] = useState({});
   const [notifications, setNotifs] = useState(3);
-  const [toastMsg, setToastMsg] = useState(null);
-  const toastTimer = useRef(null);
   const [noticeMsg, setNoticeMsg] = useState(null);
   const noticeTimer = useRef(null);
 
@@ -73,13 +71,14 @@ export function PhysTechAppStateProvider({ children }) {
       setAiAnswer: (q, a) => setAi((p) => ({ ...p, [q]: a })),
       notifications,
       clearNotifications: () => setNotifs(0),
+      // Прежний вызов коротких сообщений. Отдельной «пилюли» больше нет: сообщение об успехе в приложении
+      // одно — карточка `notice` сверху (см. «Сообщения пользователю» в CLAUDE.md).
       toast: (msg) => {
-        setToastMsg(msg);
-        if (toastTimer.current) clearTimeout(toastTimer.current);
-        toastTimer.current = setTimeout(() => setToastMsg(null), 1600);
+        setNoticeMsg({ title: msg, text: null, at: Date.now() });
+        if (noticeTimer.current) clearTimeout(noticeTimer.current);
+        noticeTimer.current = setTimeout(() => setNoticeMsg(null), 3000);
       },
       // Карточка-уведомление сверху (2460:4371 «Код скопирован»): заголовок, пояснение, крестик.
-      // Отдельно от `toast`: та — короткая плашка внизу, эта говорит, что делать дальше.
       notice: ({ title, text }) => {
         setNoticeMsg({ title, text, at: Date.now() });
         if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -92,7 +91,6 @@ export function PhysTechAppStateProvider({ children }) {
   return (
     <AppCtx.Provider value={api}>
       {children}
-      {toastMsg ? <AppToast msg={toastMsg} /> : null}
       {noticeMsg ? (
         <AppNotice
           key={noticeMsg.at}
@@ -105,42 +103,6 @@ export function PhysTechAppStateProvider({ children }) {
         />
       ) : null}
     </AppCtx.Provider>
-  );
-}
-
-function AppToast({ msg }) {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(anim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-  }, [msg]);
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        bottom: 110,
-        left: 0,
-        right: 0,
-        alignItems: 'center',
-        opacity: anim,
-        transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
-      }}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          backgroundColor: 'rgba(20,17,13,0.92)',
-          paddingVertical: 12,
-          paddingHorizontal: 18,
-          borderRadius: 999,
-        }}
-      >
-        <Icon name="check" size={14} color="#A3E5A8" strokeWidth={2.4} />
-        <Txt style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{msg}</Txt>
-      </View>
-    </Animated.View>
   );
 }
 

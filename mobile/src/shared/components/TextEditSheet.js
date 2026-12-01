@@ -38,6 +38,8 @@ import { RichTextField } from './RichTextField';
  * комментарий для учеников): вместо строки ввода — `RichTextField`, описания уже стоящих
  * вставок приходят этим пропом. Пока файл грузится, шит не сохраняет и не закрывается —
  * иначе загруженный файл не попал бы в текст. `invalidEmbedId` — файл, который отклонил сервер.
+ *
+ * `allowEmpty` — текст необязателен (сообщение к запросу родителю): кнопка доступна и с пустым полем.
  */
 export function TextEditSheet({
   visible,
@@ -52,6 +54,7 @@ export function TextEditSheet({
   saveLabel = 'Сохранить',
   autoFocus = false,
   submitOnReturn = false,
+  allowEmpty = false,
   saving = false,
   error = null,
   embeds,
@@ -74,7 +77,7 @@ export function TextEditSheet({
   }, [visible, initialValue]);
 
   const trimmed = value.trim();
-  const canSave = trimmed.length > 0 && !saving && !uploading;
+  const canSave = (allowEmpty || trimmed.length > 0) && !saving && !uploading;
   const hadValue = Boolean((initialValue || '').trim());
   const close = saving || uploading ? undefined : onClose;
 

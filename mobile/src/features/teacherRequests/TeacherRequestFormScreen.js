@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@features/auth/AuthContext';
 import { teacherRequestsApi } from '@shared/api/teacherRequestsApi';
 import { Screen } from '@shared/components/Screen';
-import { Card, FieldLabel, PrimaryButton, ScreenHeader, TextField } from '@shared/components/ui';
+import { Banner, Card, FieldLabel, PrimaryButton, ScreenHeader, TextField } from '@shared/components/ui';
+import { useAppState } from '@shared/state/AppState';
 import { Txt } from '@shared/components/Txt';
 import Icon from '@shared/components/Icon';
 import { useTheme } from '@shared/theme/ThemeContext';
@@ -23,6 +24,9 @@ export function TeacherRequestFormScreen({ navigation, route }) {
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
+  // Отказы формы — плашкой над кнопкой: она остаётся, пока человек исправляет, а не закрывается окном.
+  const [formError, setFormError] = useState(null);
+  const appState = useAppState();
   const [dateError, setDateError] = useState('');
   const [reasonError, setReasonError] = useState('');
   const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -45,7 +49,7 @@ export function TeacherRequestFormScreen({ navigation, route }) {
     if (!requestId || !token) return;
     teacherRequestsApi.get(token, requestId).then((data) => {
       setType(data.type); setDateFrom(data.dateFrom); setDateTo(data.dateTo); setReason(data.reason);
-    }).catch(() => Alert.alert('Не удалось загрузить заявку', 'Вернитесь в список и попробуйте ещё раз.'));
+    }).catch(() => setFormError('Не удалось загрузить заявку. Вернитесь в список и попробуйте ещё раз.'));
   }, [requestId, token]);
 
   const pickFile = useCallback(async () => {
@@ -53,7 +57,8 @@ export function TeacherRequestFormScreen({ navigation, route }) {
     if (result.canceled) return;
     const picked = (result.assets || []).map((asset) => ({ uri: asset.uri, name: asset.name, type: asset.mimeType, sizeBytes: asset.size, file: asset.file }));
     const invalid = picked.find(fileError);
-    if (invalid) { Alert.alert('Файл не подходит', fileError(invalid)); return; }
+    if (invalid) { setFormError(`Файл не подходит: ${fileError(invalid)}`); return; }
+    setFormError(null);
     setFiles((current) => [...current, ...picked]);
   }, []);
 
@@ -62,7 +67,8 @@ export function TeacherRequestFormScreen({ navigation, route }) {
     if (result.canceled) return;
     const picked = (result.assets || []).map((asset) => ({ uri: asset.uri, name: asset.fileName || 'document.jpg', type: asset.mimeType || 'image/jpeg', sizeBytes: asset.fileSize, file: asset.file }));
     const invalid = picked.find(fileError);
-    if (invalid) { Alert.alert('Файл не подходит', fileError(invalid)); return; }
+    if (invalid) { setFormError(`Файл не подходит: ${fileError(invalid)}`); return; }
+    setFormError(null);
     setFiles((current) => [...current, ...picked]);
   }, []);
 
@@ -72,6 +78,7 @@ export function TeacherRequestFormScreen({ navigation, route }) {
     setReasonError(reason.trim() ? '' : 'Укажите причину отсутствия.');
     if (!validDate || !reason.trim() || busy) return;
     setBusy(true);
+    setFormError(null);
     let saved;
     try {
       const activeRequests = (await Promise.all(ACTIVE_STATUSES.map((status) => teacherRequestsApi.listAll(token, status)))).flat();
@@ -91,14 +98,16 @@ export function TeacherRequestFormScreen({ navigation, route }) {
           try { await teacherRequestsApi.upload(token, saved.id, file); }
           catch (e) { uploadErrors.push(file.name); }
         }
-        if (uploadErrors.length) Alert.alert('Заявка сохранена', `Не удалось загрузить: ${uploadErrors.join(', ')}. Добавьте документы в карточке заявки.`);
+        if (uploadErrors.length) {
+          appState.notice({ title: 'Заявка сохранена', text: `Не удалось загрузить: ${uploadErrors.join(', ')}. Добавьте документы в карточке заявки.` });
+        }
       }
       navigation.replace('teacher-request', { requestId: saved.id });
     } catch (e) {
       const message = e?.message || 'Не удалось отправить заявку. Проверьте соединение и попробуйте ещё раз.';
-      Alert.alert('Не удалось сохранить', message);
+      setFormError(message);
     } finally { setBusy(false); }
-  }, [busy, dateFrom, dateTo, files, navigation, reason, requestId, token, type]);
+  }, [appState, busy, dateFrom, dateTo, files, navigation, reason, requestId, token, type]);
 
   return (
     <Screen contentStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
@@ -180,6 +189,7 @@ export function TeacherRequestFormScreen({ navigation, route }) {
             {files.map((file, index) => <View key={`${file.name}-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8, borderTopWidth: 1, borderColor: c.border }}><Icon name="fileText" size={18} color={c.ink3} /><Txt numberOfLines={1} style={{ flex: 1, fontSize: 13 }}>{file.name}</Txt><Pressable accessibilityRole="button" accessibilityLabel={`Удалить ${file.name}`} onPress={() => setFiles((current) => current.filter((_, i) => i !== index))}><Icon name="x" size={17} color={c.red} /></Pressable></View>)}
           </Card>
         </View>
+        {formError ? <Banner tone="danger" icon="alertTriangle">{formError}</Banner> : null}
         <PrimaryButton size="lg" onPress={save} disabled={busy}>{busy ? 'Сохраняем…' : requestId ? 'Сохранить изменения' : 'Отправить заявку'}</PrimaryButton>
       </View>
       <TeacherRequestCalendarModal visible={datePickerVisible} from={dateFrom} to={dateTo} occupiedRanges={occupiedRanges} onClose={() => setDatePickerVisible(false)} onSelect={(from, to) => {

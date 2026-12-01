@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@features/auth/AuthContext';
 import { absenceApi } from '@shared/api/absenceApi';
 import { monthRange } from '@shared/api/absenceMap';
@@ -105,9 +106,12 @@ export function usePendingAbsenceDays({ childId, enabled = true }) {
     }
   }, [ready, token, childId]);
 
-  useEffect(() => {
+  // Перечитывается при каждом возврате на экран, а не только при первом показе: главная —
+  // вкладка и не пересоздаётся. Иначе после ответа родителя плитка ещё долго звала бы «Укажите
+  // причину» и открывала уже отвеченный день, хотя сервер давно снял с него `needsReason`.
+  useFocusEffect(useCallback(() => {
     reload();
-  }, [reload]);
+  }, [reload]));
 
   return { days, reload };
 }

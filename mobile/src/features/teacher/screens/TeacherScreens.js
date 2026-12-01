@@ -10,7 +10,7 @@ import { Card, Pill, Avatar, PrimaryButton, AppHeader, ScreenHeader, SectionTitl
 import { GradCard, GRAD } from '@shared/components/Grad';
 import { useAppState } from '@shared/state/AppState';
 import { useAuth } from '@features/auth/AuthContext';
-import { TEACHER, CLASS_ROSTER, AI_QUESTIONS } from '@shared/data/mock';
+import { TEACHER, AI_QUESTIONS } from '@shared/data/mock';
 import { LessonRow, ProfileRow, QuickAction, brandColor } from '@shared/ui/rows';
 import { useMyProfile } from '@shared/hooks/useProfile';
 import { useMySchedule } from '@shared/hooks/useSchedule';
@@ -351,105 +351,6 @@ export function TeacherAIUpload({ nav }) {
   );
 }
 
-// ═══ FEEDBACK WRITE ═══
-export function TeacherFeedbackWrite({ nav }) {
-  const { c } = useTheme();
-  const appState = useAppState();
-  const [picked, setPicked] = useState(0);
-  const [rating, setRating] = useState(5);
-  const [strengths, setStrengths] = useState({ 'Активно работает': true, 'Помогает другим': true, 'Прогресс в чтении': true });
-  const student = CLASS_ROSTER[picked];
-  const tags = ['Активно работает', 'Помогает другим', 'Прогресс в чтении', 'Точность', 'Любознательность', 'Лидерство'];
-  return (
-    <Screen>
-      <ScreenHeader title="Фидбек · Май" back={() => nav.back()} />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
-        {CLASS_ROSTER.slice(0, 6).map((s, i) => {
-          const on = i === picked;
-          return (
-            <Pressable
-              key={i}
-              onPress={() => setPicked(i)}
-              style={{ alignItems: 'center', gap: 4, padding: 8, borderRadius: 16, backgroundColor: on ? c.greenSoft : 'transparent', borderWidth: 1, borderColor: on ? c.green : 'transparent' }}
-            >
-              <Avatar name={s.name} size={40} color={s.avatar} />
-              <Txt style={{ fontSize: 11, fontWeight: '600', color: on ? c.green : c.ink3 }}>{s.name.split(' ')[0]}</Txt>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <Card style={{ marginHorizontal: 16, marginBottom: 12, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={student.name} size={48} color={student.avatar} />
-        <View style={{ flex: 1 }}>
-          <Txt style={{ fontSize: 16, fontWeight: '700' }}>{student.name}</Txt>
-          <Txt style={{ fontSize: 12, color: c.ink3 }}>4 «Б» · посещаемость 96%</Txt>
-        </View>
-      </Card>
-
-      <Card style={{ marginHorizontal: 16, marginBottom: 12, padding: 18 }}>
-        <Txt style={{ fontSize: 11, fontWeight: '600', color: c.ink3, textTransform: 'uppercase', letterSpacing: 0.3 }}>Общая оценка</Txt>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, justifyContent: 'space-between' }}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Pressable key={i} onPress={() => setRating(i)} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: i <= rating ? c.goldSoft : c.bg2 }}>
-              <Icon name="star" size={22} color={i <= rating ? c.gold : c.ink3} />
-            </Pressable>
-          ))}
-        </View>
-      </Card>
-
-      <Card style={{ marginHorizontal: 16, marginBottom: 12, padding: 18 }}>
-        <Txt style={{ fontSize: 11, fontWeight: '600', color: c.green, textTransform: 'uppercase', letterSpacing: 0.3 }}>Что радует</Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-          {tags.map((s, i) => {
-            const on = strengths[s];
-            return (
-              <Pressable
-                key={i}
-                onPress={() => setStrengths((p) => ({ ...p, [s]: !p[s] }))}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: on ? c.greenSoft : c.surface2, borderWidth: 1, borderColor: on ? c.green : c.border }}
-              >
-                {on ? <Icon name="check" size={11} color={c.green} /> : null}
-                <Txt style={{ fontSize: 13, fontWeight: '600', color: on ? c.green : c.ink2 }}>{s}</Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
-
-      <Card style={{ marginHorizontal: 16, marginBottom: 12, padding: 18 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt style={{ fontSize: 11, fontWeight: '600', color: c.ink3, textTransform: 'uppercase', letterSpacing: 0.3 }}>Комментарий</Txt>
-          <Pill color="blue"><Icon name="sparkle" size={11} /><Txt style={{ fontSize: 12, fontWeight: '600' }}> AI-черновик</Txt></Pill>
-        </View>
-        <Txt style={{ fontSize: 14, color: c.ink, marginTop: 12, lineHeight: 22 }}>
-          Айкоркем показала отличные результаты в этом месяце. Особенно радует прогресс в чтении — стала читать с выражением...
-        </Txt>
-        <Pressable onPress={() => appState.toast('Редактор откроется')} style={{ marginTop: 10 }}>
-          <Txt style={{ fontSize: 13, fontWeight: '600', color: c.green }}>Редактировать →</Txt>
-        </Pressable>
-      </Card>
-
-      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100, flexDirection: 'row', gap: 8 }}>
-        <PrimaryButton color="ghost" full={false} style={{ flex: 1 }} onPress={() => appState.toast('Черновик сохранён')}>Сохранить</PrimaryButton>
-        <PrimaryButton
-          color="green"
-          full={false}
-          style={{ flex: 1 }}
-          onPress={() => {
-            appState.markFeedbackSent(student.name);
-            appState.toast(`Отправлено · ${student.name}`);
-            if (picked + 1 < Math.min(6, CLASS_ROSTER.length)) setTimeout(() => setPicked(picked + 1), 600);
-          }}
-        >
-          Отправить родителям
-        </PrimaryButton>
-      </View>
-    </Screen>
-  );
-}
-
 // ═══ PROFILE ═══
 const CLASS_COLORS = ['green', 'blue', 'red', 'gold'];
 
@@ -509,6 +410,14 @@ export function TeacherProfile({ nav, onSignOut }) {
             </View>
           </View>
         ))}
+      </Card>
+
+      {/* Отзывы за месяц: месяцы и листы учителя. Из уведомления лист открывается сразу, а здесь — весь месяц. */}
+      <SectionTitle title="Обратная связь" />
+      <Card style={{ marginHorizontal: 16, marginBottom: 12, padding: 0 }}>
+        <Pressable onPress={() => nav('feedback-write')}>
+          <ProfileRow icon="chat" title="Отзывы за месяц" last />
+        </Pressable>
       </Card>
 
       {/* Вход в сервисные и кадровые заявки — из профиля учителя. */}

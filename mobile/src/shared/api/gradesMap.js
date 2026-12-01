@@ -424,6 +424,15 @@ export function incompleteStudentIds(details) {
  * и СОЧ. У оценки заполнено ровно одно из двух представлений — то же правило, что в вебе
  * (`gradeValueLabel` в `fiztex-web/src/lib/gradesModel.ts`).
  */
+/**
+ * Учтён ли подтверждённый результат ДЗ в основном журнале (журнал результатов ДЗ и тестов).
+ * Учитель может оставить оценку «только в результатах» — тогда она не входит в средний балл,
+ * и ученику с родителем это сказано прямо. Без поля (старый сервер) — оценка журнала.
+ */
+export function journalNote(result) {
+  return result?.inJournal === false ? 'Не учитывается в журнале' : 'В журнале';
+}
+
 export function gradeValueLabel(grade) {
   if (!grade) return null;
   if (grade.scaleCode) return grade.scaleCode;

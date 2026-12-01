@@ -35,6 +35,8 @@ export function LessonGradeSheet({
   workTypes,
   defaultWorkType,
   suggestedMax,
+  /** Результат ДЗ: тип оценки по шкале не спрашиваем — сервер ставит «Домашнее задание». */
+  showTypes = true,
   onPickValue,
   onPickType,
   onRemove,
@@ -150,9 +152,11 @@ export function LessonGradeSheet({
           </View>
           )}
 
+          {!showTypes ? null : (
           <View style={{ height: 1, backgroundColor: c.border, marginHorizontal: 16, marginTop: 16 }} />
+          )}
 
-          {pointsMode ? null : typesOpen ? (
+          {pointsMode || !showTypes ? null : typesOpen ? (
             <ScrollView style={{ maxHeight: 260 }} bounces={false}>
               {GRADE_TYPES.map((type) => {
                 const selected = type === currentType;

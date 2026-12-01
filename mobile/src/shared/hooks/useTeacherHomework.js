@@ -403,7 +403,7 @@ export function useSubmissionReview(homeworkId, studentProfileId, { onSuccess } 
   const [sending, setSending] = useState(null);
   const [error, setError] = useState(null);
 
-  const decide = useCallback(async (decision, { expectedAttemptId, comment, photos }) => {
+  const decide = useCallback(async (decision, { expectedAttemptId, comment, photos, gradeAction }) => {
     if (!token || sending) return false;
     if (!expectedAttemptId) {
       setError('Работа ещё не отправлена — решать нечего');
@@ -417,6 +417,7 @@ export function useSubmissionReview(homeworkId, studentProfileId, { onSuccess } 
         expectedAttemptId,
         comment,
         photos,
+        gradeAction,
       });
       await onSuccess?.();
       return true;

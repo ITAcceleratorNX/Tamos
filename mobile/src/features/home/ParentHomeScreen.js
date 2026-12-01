@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BOTTOM_CHROME_HEIGHT, Screen } from '@shared/components/Screen';
@@ -80,6 +81,17 @@ export function ParentHomeScreen({ nav }) {
   const absenceAlert = useMemo(
     () => (child ? homeAbsenceAlert(pendingAbsence.days) : null),
     [child, pendingAbsence.days],
+  );
+
+  // Пройденный опрос должен уйти с главной сразу по возвращении, как у ученика: вкладка остаётся
+  // смонтированной, и без перезапроса блок звал бы «Пройти» и вёл в уже пройденный опрос. Первый
+  // показ пропускается — хук уже сходил за данными при монтировании.
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) reloadSurveys(true);
+      else focusedBefore.current = true;
+    }, [reloadSurveys]),
   );
 
   const [refreshing, setRefreshing] = useState(false);

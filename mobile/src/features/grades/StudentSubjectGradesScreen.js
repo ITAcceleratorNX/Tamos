@@ -7,7 +7,7 @@ import { Txt } from '@shared/components/Txt';
 import Icon from '@shared/components/Icon';
 import { StateView } from '@shared/components/ui';
 import { FinalResultValue, GradeChip } from '@shared/ui/grades';
-import { useMySubjectDetail } from '@shared/hooks/useGrades';
+import { useMySubjectDetail, useMySubjectGrades } from '@shared/hooks/useGrades';
 import {
   COMPONENT_SHORT,
   formatAverage,
@@ -85,21 +85,55 @@ function ValueCard({ title, hint, value }) {
  *
  * `payload` — из раздела «Оценки»: предмет, период, профиль ученика и список четвертей.
  */
-export function StudentSubjectGradesScreen({ nav, payload }) {
+export function StudentSubjectGradesScreen({ nav, payload: incoming }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+
+  // Из уведомления «новая оценка» экран открывается без контекста раздела «Оценки» — только предмет
+  // (и ребёнок у родителя). Тогда четверть, профиль и список четвертей берутся из того же ответа, что у
+  // раздела, за текущую четверть: иначе уведомление вело бы лишь во вкладку и предмет искали бы руками.
+  const needsContext = incoming?.academicPeriodId == null;
+  const context = useMySubjectGrades({
+    childStudentProfileId: incoming?.childStudentProfileId ?? null,
+    enabled: needsContext,
+  });
+  const payload = useMemo(() => {
+    if (!needsContext || !context.view) return incoming;
+    const subject = context.subjects.find((item) => item.subjectId === incoming?.subjectId);
+    return {
+      ...incoming,
+      subjectName: incoming?.subjectName || subject?.subjectName,
+      studentProfileId: context.view.studentProfileId,
+      academicPeriodId: context.period?.id ?? null,
+      academicYearId: context.view.academicYearId,
+      periodName: context.period?.name,
+      className: context.view.className,
+      periods: context.periods,
+    };
+  }, [needsContext, incoming, context.view, context.subjects, context.period, context.periods]);
 
   const subjectId = payload?.subjectId ?? null;
   const subjectName = payload?.subjectName || 'Предмет';
   const periodId = payload?.academicPeriodId ?? null;
 
-  const { loading, error, history, finals, breakdown, reload } = useMySubjectDetail({
+  const { loading: detailLoading, error: detailError, history, finals, breakdown, reload: reloadDetail } = useMySubjectDetail({
     studentProfileId: payload?.studentProfileId,
     subjectId,
     academicPeriodId: periodId,
     academicYearId: payload?.academicYearId,
     childStudentProfileId: payload?.childStudentProfileId ?? null,
   });
+
+  // Повтор после сбоя: если не пришёл сам контекст четверти, перечитывать нужно его.
+  const reloadContext = context.reload;
+  const reload = useCallback(
+    () => (needsContext && !context.view ? reloadContext() : reloadDetail()),
+    [needsContext, context.view, reloadContext, reloadDetail],
+  );
+
+  // Пока контекст из уведомления не пришёл, деталь предмета ещё не запрошена — это загрузка, а не пустота.
+  const loading = detailLoading || (needsContext && !context.view && !context.error);
+  const error = detailError || (needsContext ? context.error : null);
 
   const result = history?.result ?? null;
 

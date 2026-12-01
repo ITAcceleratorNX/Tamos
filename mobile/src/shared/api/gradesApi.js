@@ -78,6 +78,15 @@ export const gradesApi = {
     request(`/api/grades/my/homework/${homeworkId}${query({ childStudentProfileId })}`, { token }),
 
   /**
+   * Подтверждённый результат задания (журнал результатов ДЗ и тестов): значение и признак
+   * `inJournal` — учтён ли он в основном журнале. Результат, оставленный учителем «только в
+   * результатах», официальной оценкой не является и через `myHomeworkGrades` не приходит,
+   * поэтому карточка ДЗ читает этот адрес.
+   */
+  myHomeworkResults: (token, homeworkIds, { childStudentProfileId } = {}) =>
+    request(`/api/homework-results/my${query({ homeworkIds: homeworkIds.join(','), childStudentProfileId })}`, { token }),
+
+  /**
    * Расшифровка своего процента за период (GRADES-003, grading-policy-contract §6): работы,
    * проценты ФО/СОР/СОЧ и формула строкой. Без рекомендации — её ученик видит только
    * опубликованным итогом. Период без политики отвечает 409 — вызывать, только если у

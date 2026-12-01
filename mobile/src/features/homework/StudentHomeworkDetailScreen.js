@@ -64,7 +64,9 @@ export function StudentHomeworkDetailScreen({ nav, payload }) {
   const insets = useSafeAreaInsets();
   const { loading, error, data, reload } = useMyHomework(homeworkId);
   const { grade, loading: gradeLoading, error: gradeError, reload: reloadGrade } =
-    useMyHomeworkGrade(homeworkId, { enabled: data?.submission?.status === 'DONE' });
+    // Результат учитель может подтвердить и до принятия работы (журнал результатов ДЗ): поэтому
+    // он запрашивается всегда, когда карточка пришла, а не только у принятой работы.
+    useMyHomeworkGrade(homeworkId, { enabled: Boolean(data) });
   const [refreshing, setRefreshing] = useState(false);
   const gradeReload = useRef(reloadGrade);
   gradeReload.current = reloadGrade;
@@ -212,7 +214,7 @@ export function StudentHomeworkDetailScreen({ nav, payload }) {
 
           <Divider style={{ marginHorizontal: 16 }} />
 
-          {submission?.status === 'DONE' ? (
+          {submission?.status === 'DONE' || grade ? (
             <View style={{ paddingHorizontal: DOCUMENT.gutter, paddingTop: DOCUMENT.gap }}>
               <HomeworkResultCard status={submission.status} isTest={data.answerFormat === 'TEST'}
                 result={submission.testResult} grade={grade} gradeLoading={gradeLoading}

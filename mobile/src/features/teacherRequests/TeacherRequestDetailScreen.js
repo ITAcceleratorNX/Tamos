@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '@features/auth/AuthContext';
 import { teacherRequestsApi } from '@shared/api/teacherRequestsApi';
@@ -49,6 +49,9 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [removingId, setRemovingId] = useState(null);
+  // Отказ команды — плашкой в карточке, а не системным окном: так же, как на остальных экранах.
+  const [actionError, setActionError] = useState(null);
   const sequence = useRef(0);
 
   const load = useCallback(async () => {
@@ -69,11 +72,13 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
   const cancel = useCallback(async () => {
     if (busy) return;
     setBusy(true);
+    setActionError(null);
     try {
       setData(await teacherRequestsApi.cancel(token, requestId));
       setConfirmCancel(false);
     } catch (e) {
-      Alert.alert('Не удалось отменить', e?.message || 'Обновите заявку и попробуйте снова.');
+      setConfirmCancel(false);
+      setActionError(`Не удалось отменить: ${e?.message || 'обновите заявку и попробуйте снова.'}`);
       await load();
     } finally { setBusy(false); }
   }, [busy, load, requestId, token]);
@@ -85,22 +90,22 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
     if (!asset) return;
     const file = { uri: asset.uri, name: asset.name, type: asset.mimeType, sizeBytes: asset.size, file: asset.file };
     const validation = fileError(file);
-    if (validation) { Alert.alert('Файл не подходит', validation); return; }
+    if (validation) { setActionError(`Файл не подходит: ${validation}`); return; }
+    setActionError(null);
     setBusy(true);
     try { await teacherRequestsApi.upload(token, requestId, file); await load(); }
-    catch (e) { Alert.alert('Не удалось загрузить документ', e?.message || 'Попробуйте ещё раз.'); }
+    catch (e) { setActionError(`Не удалось загрузить документ: ${e?.message || 'попробуйте ещё раз.'}`); }
     finally { setBusy(false); }
   }, [load, requestId, token]);
 
-  const remove = useCallback((documentId) => Alert.alert('Удалить документ?', 'Это действие нельзя отменить.', [
-    { text: 'Оставить', style: 'cancel' },
-    { text: 'Удалить', style: 'destructive', onPress: async () => {
-      setBusy(true);
-      try { await teacherRequestsApi.removeDocument(token, requestId, documentId); await load(); }
-      catch (e) { Alert.alert('Не удалось удалить файл', e?.message || 'Обновите карточку и попробуйте снова.'); await load(); }
-      finally { setBusy(false); }
-    } },
-  ]), [load, requestId, token]);
+  const remove = useCallback(async () => {
+    if (removingId == null) return;
+    setBusy(true);
+    setActionError(null);
+    try { await teacherRequestsApi.removeDocument(token, requestId, removingId); await load(); }
+    catch (e) { setActionError(`Не удалось удалить файл: ${e?.message || 'обновите карточку и попробуйте снова.'}`); await load(); }
+    finally { setBusy(false); setRemovingId(null); }
+  }, [load, removingId, requestId, token]);
 
   if (loading) return <Screen scroll={false}><ActivityIndicator color={c.blue} style={{ flex: 1 }} /></Screen>;
   if (error || !data) return (
@@ -141,6 +146,7 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
           </View>
         </View>
 
+        {actionError ? <Banner tone="danger" icon="alertTriangle">{actionError}</Banner> : null}
         {approvedNotice ? <Banner icon={data.status === 'APPROVED' ? 'lock' : 'info'} tone="info">{approvedNotice}</Banner> : null}
 
         <RequestSection title="Причина">
@@ -161,7 +167,7 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
                 <Txt numberOfLines={1} style={{ fontSize: 14, fontWeight: '600' }}>{doc.fileName}</Txt>
                 {doc.sizeBytes ? <Txt style={{ color: c.ink3, fontSize: 12 }}>{Math.max(1, Math.round(doc.sizeBytes / 1024))} КБ</Txt> : null}
               </View>
-              {canDelete ? <Pressable accessibilityRole="button" accessibilityLabel={`Удалить ${doc.fileName}`} onPress={() => remove(doc.id)}><Icon name="x" size={18} color={c.red} /></Pressable> : null}
+              {canDelete ? <Pressable accessibilityRole="button" accessibilityLabel={`Удалить ${doc.fileName}`} onPress={() => setRemovingId(doc.id)}><Icon name="x" size={18} color={c.red} /></Pressable> : null}
             </View>
           )) : (
             <Txt style={{ color: c.ink3, fontSize: 14 }}>Документы не приложены</Txt>
@@ -212,6 +218,17 @@ export function TeacherRequestDetailScreen({ navigation, route }) {
         busy={busy}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={cancel}
+      />
+      <ConfirmDialog
+        visible={removingId != null}
+        title="Удалить документ?"
+        message="Это действие нельзя отменить."
+        cancelLabel="Оставить"
+        confirmLabel="Удалить"
+        confirmTone="danger"
+        busy={busy}
+        onCancel={() => setRemovingId(null)}
+        onConfirm={remove}
       />
     </Screen>
   );

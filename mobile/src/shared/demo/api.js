@@ -16,6 +16,18 @@ const copy = (value) => JSON.parse(JSON.stringify(value));
 const now = () => new Date().toISOString();
 const dateString = (value) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 function dateOffset(date, days) { const result = new Date(`${date}T12:00:00`); result.setDate(result.getDate() + days); return dateString(result); }
+function demoResults(d) { if (!d.homeworkResults) d.homeworkResults = {}; return d.homeworkResults; }
+function demoGradeOf(d, r) { return d.grades.find((g) => !g.deleted && g.sourceType === 'HOMEWORK' && g.sourceId === r.homeworkId && g.studentProfileId === r.studentProfileId); }
+function setDemoJournal(d, r, inJournal) {
+  const grade = demoGradeOf(d, r);
+  if (!inJournal) { if (grade) grade.deleted = true; return; }
+  if (grade) Object.assign(grade, { scaleCode: r.scaleCode, numericValue: Number(r.scaleCode), updatedAt: new Date().toISOString() });
+  else d.grades.push({ id: d.nextId++, studentProfileId: r.studentProfileId, sourceType: 'HOMEWORK', sourceId: r.homeworkId, scaleCode: r.scaleCode, numericValue: Number(r.scaleCode), gradeType: 'HOMEWORK', weight: 1, deleted: false, publishedAt: new Date().toISOString() });
+}
+function resultView(d, r) {
+  const inJournal = Boolean(demoGradeOf(d, r));
+  return { ...r, label: r.scaleCode, journalStatus: inJournal ? 'IN_JOURNAL' : 'RESULTS_ONLY', actions: { canEdit: true, canAddToJournal: !inJournal, canRemoveFromJournal: inJournal } };
+}
 function fail(message, status = 409, code = 'DEMO_VALIDATION', details) { const error = new Error(message); Object.assign(error, { status, code, details }); throw error; }
 function teacher(role) { if (role !== 'TEACHER') fail('Это действие доступно учителю', 403); }
 function studentFor(role, params, childId) {
@@ -266,7 +278,26 @@ export async function demoRequest(path, { method = 'GET', body, token, multipart
     else if (action === 'questions' && get) result = [];
     else if (action === 'ai-generations' && get) result = [];
     else if (action === 'grades' && get) result = d.grades.filter((item) => item.sourceType === 'HOMEWORK' && item.sourceId === hw.id && !item.deleted);
-    else if (action === 'grades/value-mode' && get) result = { valueMode: 'SCALE', defaultWorkType: 'HOMEWORK', workTypes: [] };
+    else if (action === 'grades/value-mode' && get) result = { valueMode: 'SCALE', defaultWorkType: 'HOMEWORK', workTypes: [], resultRequiredToAccept: true };
+    // Журнал результатов: результат хранится отдельно, «в журнале» — это живая оценка за задание.
+    else if (action === 'results' && get) { teacher(role); result = Object.values(demoResults(d)).filter((r) => r.homeworkId === hw.id).map((r) => resultView(d, r)); }
+    else if (/^results\/\d+(\/journal(\/remove)?)?$/.test(action) && !get) {
+      teacher(role);
+      const sid = Number(action.split('/')[1]);
+      const key = `${hw.id}:${sid}`;
+      const results = demoResults(d);
+      let r = results[key];
+      if (action.endsWith('/journal/remove')) { if (!r) fail('Результата нет', 404); setDemoJournal(d, r, false); }
+      else if (action.endsWith('/journal')) { if (!r) fail('Результата нет', 404); setDemoJournal(d, r, true); }
+      else {
+        if (![2, 3, 4, 5].includes(Number(body?.scaleCode))) fail('Выберите оценку', 400);
+        if ((r?.version ?? null) !== (body.expectedVersion ?? null) && !(r && r.scaleCode === body.scaleCode)) fail('Результат изменился — обновите', 409, 'HOMEWORK_RESULT_CHANGED');
+        r = results[key] = { ...(r || { homeworkId: hw.id, studentProfileId: sid, version: -1 }), scaleCode: String(body.scaleCode), confirmedAt: now(), confirmedByName: 'Марина Демо' };
+        setDemoJournal(d, r, body.target === 'JOURNAL');
+      }
+      r.version += 1;
+      result = resultView(d, r);
+    }
     else if (action === 'my-submission' && get) result = { ...hw, submission: submission(hw.id, 101) };
     else if (action === 'my-submission' && method === 'POST') {
       if (role !== 'STUDENT') fail('Работу отправляет ученик', 403);
@@ -296,6 +327,8 @@ export async function demoRequest(path, { method = 'GET', body, token, multipart
       if (!sub.currentAttempt || sub.currentAttempt.id !== Number(body?.expectedAttemptId)) fail('Работа изменилась. Откройте её заново.');
       if (!['DONE', 'RETURNED'].includes(body?.decision)) fail('Выберите решение', 400);
       if (body.decision === 'RETURNED' && !String(body.comment || '').trim()) fail('Напишите, что нужно исправить', 400);
+      // Как на сервере: принять работу можно только с подтверждённым результатом.
+      if (body.decision === 'DONE' && !demoResults(d)[`${hw.id}:${studentId}`] && !demoGradeOf(d, { homeworkId: hw.id, studentProfileId: studentId })) fail('Сначала подтвердите результат работы: принять работу без оценки нельзя', 409, 'HOMEWORK_RESULT_REQUIRED');
       sub.currentAttempt.reviews.push({ id: d.nextId++, decision: body.decision, comment: body.comment || '', createdAt: now(), photos: [], teacherProfileId: 31 });
       sub.status = body.decision;
       d.submissions[`${hw.id}:${studentId}`] = sub;
@@ -307,6 +340,16 @@ export async function demoRequest(path, { method = 'GET', body, token, multipart
   else if (pathname === '/api/grades/scale' && get) result = [2, 3, 4, 5].map((value) => ({ code: String(value), numericValue: value, sortOrder: value }));
   else if (pathname === '/api/grades/my/subjects' && get) result = { academicYearId: 1, className: student.className, studentProfileId: student.studentProfileId, period: d.period, periods: [d.period], subjects: SUBJECTS.map((item) => ({ subjectId: item.id, subjectName: item.name, grades: studentGrades(student.studentProfileId, item.id), average: average(studentGrades(student.studentProfileId, item.id)), result: null, finalResult: null })) };
   else if (/^\/api\/grades\/my\/homework\/\d+$/.test(pathname) && get) result = studentGrades(student.studentProfileId).filter((item) => item.sourceType === 'HOMEWORK' && item.sourceId === Number(pathname.split('/').pop()));
+  // Журнал результатов ДЗ: в демо результат есть только у внесённой оценки, поэтому он всегда «в журнале».
+  else if (pathname === '/api/homework-results/my' && get) {
+    const ids = String(params.get('homeworkIds') || '').split(',').map(Number);
+    const own = Object.values(demoResults(d)).filter((r) => ids.includes(r.homeworkId) && r.studentProfileId === student.studentProfileId)
+      .map((r) => ({ homeworkId: r.homeworkId, scaleCode: r.scaleCode, score: null, maxScore: null, gradeType: 'HOMEWORK', label: r.scaleCode, inJournal: Boolean(demoGradeOf(d, r)), confirmedAt: r.confirmedAt }));
+    // Оценки, поставленные до журнала результатов, — это результаты «в журнале».
+    const legacy = d.grades.filter((g) => !g.deleted && g.sourceType === 'HOMEWORK' && ids.includes(g.sourceId) && g.studentProfileId === student.studentProfileId && !own.some((r) => r.homeworkId === g.sourceId))
+      .map((g) => ({ homeworkId: g.sourceId, scaleCode: g.scaleCode, score: null, maxScore: null, gradeType: g.gradeType ?? 'HOMEWORK', label: g.scaleCode, inJournal: true, confirmedAt: g.publishedAt }));
+    result = [...own, ...legacy];
+  }
   else if (pathname === '/api/grades' && method === 'POST') {
     teacher(role);
     const lesson = d.lessons.find((item) => item.id === body?.sourceId);

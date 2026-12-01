@@ -38,7 +38,7 @@ import {
 } from '@features/parent';
 import {
   TeacherScanner, TeacherAIUpload,
-  TeacherFeedbackWrite, TeacherProfile, TeacherHomework,
+  TeacherFeedbackScreen, TeacherFeedbackSheetScreen, TeacherAbsenceDayScreen, TeacherProfile, TeacherHomework,
   TeacherHomeworkCardScreen, TeacherHomeworkFormScreen, TeacherHomeworkQuestionsScreen,
   TeacherSubmissionScreen,
   TeacherLessonHomeworkScreen,
@@ -317,7 +317,11 @@ export function TeacherApp() {
         { name: 'lesson-homework', comp: TeacherLessonHomeworkScreen },
         { name: 'scanner', comp: TeacherScanner },
         { name: 'ai-upload', comp: TeacherAIUpload },
-        { name: 'feedback-write', comp: TeacherFeedbackWrite },
+        // Отзывы за месяц: месяцы и листы, лист класса по предмету — вход с «Фидбек» и из уведомлений.
+        { name: 'feedback-write', comp: TeacherFeedbackScreen },
+        { name: 'teacher-feedback-sheet', comp: TeacherFeedbackSheetScreen },
+        // День отсутствия ученика у классного руководителя — из уведомления «Родитель указал причину».
+        { name: 'absence-day', comp: TeacherAbsenceDayScreen },
         { name: 'teacher-requests', comp: TeacherRequestsScreen },
         { name: 'teacher-request', comp: TeacherRequestDetailScreen },
         { name: 'teacher-request-form', comp: TeacherRequestFormScreen },

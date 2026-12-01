@@ -8,7 +8,7 @@ import Icon from '@shared/components/Icon';
 import { useAuth } from '@features/auth/AuthContext';
 import { homeworkFiles, authHeaders } from '@shared/api/homeworkApi';
 import { closedNotice, dueLong, stamp, subjectLine } from '@shared/api/homeworkMap';
-import { gradeTypeLabel, gradeValueLabel } from '@shared/api/gradesMap';
+import { gradeTypeLabel, gradeValueLabel, journalNote } from '@shared/api/gradesMap';
 import { useChildHomework } from '@shared/hooks/useHomework';
 import { useMyHomeworkGrade } from '@shared/hooks/useGrades';
 import { Pill } from '@shared/components/ui';
@@ -311,8 +311,8 @@ function GradeLine({ grade }) {
       >
         <Txt style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>{gradeValueLabel(grade)}</Txt>
       </View>
-      <Txt style={{ fontSize: 13, fontWeight: '500', color: c.inkMuted }}>
-        {gradeTypeLabel(grade.gradeType)}
+      <Txt style={{ fontSize: 13, fontWeight: '500', color: c.inkMuted, flexShrink: 1 }}>
+        {gradeTypeLabel(grade.gradeType)} · {journalNote(grade)}
       </Txt>
     </View>
   );
