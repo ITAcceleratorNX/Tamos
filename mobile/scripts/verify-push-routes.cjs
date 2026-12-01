@@ -87,8 +87,28 @@ section('Маршрут × роль');
       type: 'open', rootRoute: 'StudentApp', screen: 'homework-card', payload: { homeworkId: 812 }, childId: null,
     }));
   check('учитель: оценки → вкладка «Журнал»', open('TEACHER', push('grades')).tab === 'journal');
-  check('ученик: оценка по предмету → вкладка «Оценки» (экрану предмета нужен контекст раздела)',
-    open('STUDENT', push('subject', { subjectId: 3 })).tab === 'diary');
+  const subject = open('STUDENT', push('subject', { subjectId: 3 }));
+  check('ученик: оценка по предмету → экран предмета (контекст четверти он берёт сам)',
+    subject.screen === 'subject' && same(subject.payload, { subjectId: 3 }), JSON.stringify(subject));
+  check('ученик: оценка без предмета → вкладка «Оценки»', open('STUDENT', push('subject', {})).tab === 'diary');
+  const correction = open('TEACHER', push('lesson-grades', { lessonId: 77120, correctionId: 5 }));
+  check('учитель: исправление работы → лист оценок урока',
+    correction.screen === 'lesson-grades' && same(correction.payload, { lessonInstanceId: 77120 }), JSON.stringify(correction));
+  const reason = open('TEACHER', push('absence-day', { date: '2026-11-30', classId: 11, studentProfileId: 604 }));
+  check('учитель: «родитель указал причину» → карточка дня отсутствия',
+    reason.screen === 'absence-day' && same(reason.payload, { classId: 11, studentProfileId: 604, date: '2026-11-30' }),
+    JSON.stringify(reason));
+  check('учитель: день без ученика — «Сегодня», а не пустая карточка',
+    open('TEACHER', push('absence-day', { date: '2026-11-30', classId: 11 })).tab === 'home');
+  const teacherFeedback = open('TEACHER', push('feedback', { classId: 11, subjectId: 21, month: '2026-10-01' }));
+  check('учитель: отзывы класса за месяц → лист отзывов (месяц из даты)',
+    teacherFeedback.screen === 'teacher-feedback-sheet'
+      && same(teacherFeedback.payload, { month: '2026-10', classId: 11, subjectId: 21 }), JSON.stringify(teacherFeedback));
+  const feedbackMonths = open('TEACHER', push('feedback', { month: '2026-10' }));
+  check('учитель: отзывы без листа → месяцы с этим месяцем',
+    feedbackMonths.screen === 'feedback-write' && same(feedbackMonths.payload, { month: '2026-10' }), JSON.stringify(feedbackMonths));
+  check('учитель: отзывы без параметров → месяцы',
+    same(open('TEACHER', push('feedback', {})).payload, {}));
   check('опрос → прохождение', same(open('STUDENT', push('survey-take', { surveyId: 44 })).payload, { surveyId: 44 }));
   check('идентификаторы строкой тоже понимаются',
     same(open('STUDENT', push('homework-card', { homeworkId: '812' })).payload, { homeworkId: 812 }));
@@ -113,6 +133,12 @@ section('Родитель и ребёнок');
   check('отзывы с месяцем — сразу этот месяц', same(feedbackMonth.payload, { childId: 604, month: '2026-10' }), JSON.stringify(feedbackMonth));
   check('кривой месяц не передаётся', same(open('PARENT', push('feedback', { month: 'октябрь' }, { childProfileId: 604 })).payload, { childId: 604 }));
   check('отзывы без ребёнка — «Главная»', open('PARENT', push('feedback', {})).tab === 'home');
+
+  const parentSubject = open('PARENT', push('subject', { subjectId: 3 }, { childProfileId: 604 }));
+  check('родитель: оценка по предмету → экран предмета этого ребёнка',
+    parentSubject.screen === 'subject' && parentSubject.childId === 604
+      && same(parentSubject.payload, { subjectId: 3, childStudentProfileId: 604 }), JSON.stringify(parentSubject));
+  check('родитель: оценка без ребёнка — «Главная»', open('PARENT', push('subject', { subjectId: 3 })).tab === 'home');
 
   const studentWithChild = open('STUDENT', push('lesson', { lessonId: 1 }, { childProfileId: 604 }));
   check('ученику ребёнок из данных не подставляется', studentWithChild.childId === null && !studentWithChild.payload.childId);

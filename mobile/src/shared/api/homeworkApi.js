@@ -273,11 +273,13 @@ export const homeworkApi = {
    * решение, если ученик успел прислать новую. Иначе учитель принял бы одну работу,
    * а подпись легла бы на другую.
    */
-  review(token, homeworkId, studentProfileId, { decision, expectedAttemptId, comment, photos = [] }) {
+  review(token, homeworkId, studentProfileId, { decision, expectedAttemptId, comment, photos = [], gradeAction }) {
     const form = new FormData();
     form.append('decision', decision);
     form.append('expectedAttemptId', String(expectedAttemptId));
     if (comment) form.append('comment', comment);
+    // Возврат при живой оценке без решения о ней сервер отклоняет (GRADE_ACTION_REQUIRED).
+    if (gradeAction) form.append('gradeAction', gradeAction);
     for (const photo of photos) appendUpload(form, 'photos', photo);
     return requestMultipart(
       `/api/homework/${homeworkId}/submissions/${studentProfileId}/reviews`,

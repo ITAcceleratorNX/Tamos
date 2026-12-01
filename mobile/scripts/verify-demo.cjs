@@ -84,6 +84,13 @@ test('student submits, teacher returns, student resubmits, teacher accepts and p
   assert.equal(sub.history.length, 1);
   ({ token } = r.session.beginDemo('TEACHER'));
   await assert.rejects(hw.review(token, 301, 101, { decision: 'DONE', expectedAttemptId: 0 }));
+  // Без подтверждённого результата работу не принять — как на сервере.
+  await assert.rejects(
+    hw.review(token, 301, 101, { decision: 'DONE', expectedAttemptId: sub.currentAttempt.id, comment: 'Теперь верно!' }),
+    { code: 'HOMEWORK_RESULT_REQUIRED' },
+  );
+  const { homeworkResultsApi } = r.load('src/shared/api/homeworkResultsApi.js');
+  await homeworkResultsApi.confirm(token, 301, 101, { value: { scaleCode: '5' }, target: 'JOURNAL', expectedVersion: null });
   await hw.review(token, 301, 101, { decision: 'DONE', expectedAttemptId: sub.currentAttempt.id, comment: 'Теперь верно!' });
   ({ token } = r.session.beginDemo('PARENT'));
   const child = await hw.childOne(token, 301, 101);
@@ -216,5 +223,33 @@ test('homeroom teacher and parent issue the same student code; reissue needs con
   assert.notEqual(daniyar.codeIssuedAt, children[0].codeIssuedAt, 'the teacher sees the parent reissue');
   ({ token } = r.session.beginDemo('TEACHER', { reset: true }));
   assert.equal((await codes.teacherStudents(token)).find((item) => item.studentProfileId === 103).codeIssuedAt, null);
+  assert.equal(r.calls.length, 0);
+});
+
+test('homework result: results-only stays out of the journal; add, remove and re-add keep one grade', async () => {
+  const r = runtime();
+  const { homeworkResultsApi } = r.load('src/shared/api/homeworkResultsApi.js');
+  const { gradesApi } = r.load('src/shared/api/gradesApi.js');
+  let { token } = r.session.beginDemo('TEACHER', { reset: true });
+  const saved = await homeworkResultsApi.confirm(token, 301, 101, { value: { scaleCode: '4' }, target: 'RESULTS_ONLY', expectedVersion: null });
+  assert.equal(saved.journalStatus, 'RESULTS_ONLY');
+  ({ token } = r.session.beginDemo('STUDENT'));
+  let mine = await gradesApi.myHomeworkResults(token, [301]);
+  assert.equal(mine[0].inJournal, false);
+  assert.equal(mine[0].scaleCode, '4');
+  ({ token } = r.session.beginDemo('TEACHER'));
+  const added = await homeworkResultsApi.addToJournal(token, 301, 101, { expectedVersion: saved.version });
+  assert.equal(added.journalStatus, 'IN_JOURNAL');
+  await homeworkResultsApi.addToJournal(token, 301, 101, { expectedVersion: added.version });
+  const removed = await homeworkResultsApi.removeFromJournal(token, 301, 101, { expectedVersion: added.version });
+  assert.equal(removed.journalStatus, 'RESULTS_ONLY');
+  assert.equal(removed.scaleCode, '4');
+  await homeworkResultsApi.addToJournal(token, 301, 101, { expectedVersion: removed.version });
+  const list = await homeworkResultsApi.forHomework(token, 301);
+  assert.equal(list.length, 1);
+  ({ token } = r.session.beginDemo('STUDENT'));
+  mine = await gradesApi.myHomeworkResults(token, [301]);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].inJournal, true);
   assert.equal(r.calls.length, 0);
 });

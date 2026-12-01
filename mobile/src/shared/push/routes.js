@@ -14,23 +14,24 @@
  * | `schedule`      | —            | вкладка «Расписание»      | вкладка «Расписание»             | вкладка «Расписание»        |
  * | `homework`      | —            | вкладка «Задания»         | вкладка «Задания»                | вкладка «Задания»           |
  * | `grades`        | —            | вкладка «Оценки»          | вкладка «Оценки»                 | вкладка «Журнал»            |
- * | `subject`       | `subjectId`  | вкладка «Оценки»          | вкладка «Оценки»                 | —                           |
+ * | `subject`       | `subjectId`  | экран предмета            | экран предмета ребёнка           | —                           |
  * | `lesson`        | `lessonId`   | карточка урока            | карточка урока                   | карточка урока              |
  * | `attendance`    | `lessonId`   | карточка урока            | карточка урока                   | лист посещаемости           |
  * | `homework-card` | `homeworkId` | карточка задания          | карточка задания                 | карточка задания            |
  * | `homework-test` | `homeworkId` | карточка задания          | карточка задания                 | —                           |
  * | `survey-take`   | `surveyId`   | прохождение опроса        | прохождение опроса               | —                           |
- * | `feedback`      | `month`?     | —                         | отзывы за месяц ребёнка          | —                           |
- * | `lesson-grades` | `lessonId`   | —                         | —                                | карточка урока              |
- * | `absence-day`   | `date`       | —                         | календарь посещаемости и день    | — (в панели — «Мой класс»)  |
+ * | `feedback`      | `month`?     | —                         | отзывы за месяц ребёнка          | лист отзывов / месяцы       |
+ * | `lesson-grades` | `lessonId`   | —                         | —                                | лист оценок урока           |
+ * | `absence-day`   | `date`       | —                         | календарь посещаемости и день    | карточка дня отсутствия     |
  * | `ai-report`     | `reportId`   | —                         | сводка об учёбе ребёнка          | —                           |
  *
- * `lesson-grades` — исправление работы ученика из ленты учителя: в вебе это лист оценок урока, в приложении
- * отдельного листа нет, и ведёт карточка урока.
+ * `lesson-grades` — исправление работы ученика из ленты учителя: лист оценок урока, как в вебе.
  *
- * Почему не прямо в экран предмета и не в сам тест: экрану предмета нужен контекст раздела «Оценки»
- * (четверть, профиль, список четвертей), а тест открывается с карточки задания, которая знает его
- * настройки (античит). Экраны отзывов и посещаемости родителя пока макетные — туда вести нельзя.
+ * Экран предмета открывается и без контекста раздела «Оценки»: четверть и профиль он берёт сам (текущие).
+ * Тест открывается с карточки задания, которая знает его настройки (античит).
+ *
+ * Учителю `feedback` с месяцем, классом и предметом открывает лист отзывов, без них — месяцы и листы;
+ * `absence-day` с `classId` и `studentProfileId` — карточку дня отсутствия классного руководителя.
  *
  * Правила (закреплены `scripts/verify-push-routes.cjs`):
  * - незнакомые версия данных или маршрут, неполные параметры — «Главная» роли: приложение открылось, и это
@@ -68,6 +69,23 @@ const absenceDay = (params) => {
   return date ? screen('attendance', { absenceDate: date }) : null;
 };
 
+/** Учителю — лист отзывов класса по предмету, а без полного ключа — месяцы (с месяцем из уведомления). */
+const teacherFeedback = (params) => {
+  const month = typeof params.month === 'string' ? /^(\d{4}-\d{2})(?:-\d{2})?$/.exec(params.month)?.[1] : undefined;
+  const classId = positiveId(params.classId);
+  const subjectId = positiveId(params.subjectId);
+  if (month && classId && subjectId) return screen('teacher-feedback-sheet', { month, classId, subjectId });
+  return screen('feedback-write', month ? { month } : {});
+};
+
+/** Классному руководителю — карточка дня отсутствия ученика: класс, ученик и дата обязательны. */
+const homeroomAbsenceDay = (params) => {
+  const classId = positiveId(params.classId);
+  const studentProfileId = positiveId(params.studentProfileId);
+  const date = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : null;
+  return classId && studentProfileId && date ? screen('absence-day', { classId, studentProfileId, date }) : null;
+};
+
 /** Сводка об учёбе (AI_REPORT_PUBLISHED): доступ проверяется при открытии, снятая — «недоступна». */
 const aiReport = (params, childId) => {
   const reportId = positiveId(params.reportId);
@@ -78,6 +96,12 @@ const aiReport = (params, childId) => {
 const monthlyFeedback = (params, childId) => {
   const month = typeof params.month === 'string' && /^\d{4}-\d{2}$/.test(params.month) ? params.month : undefined;
   return screen('monthly-feedback', month ? { childId, month } : { childId });
+};
+
+const subjectScreen = (params, childId) => {
+  const subjectId = positiveId(params.subjectId);
+  if (!subjectId) return null;
+  return screen('subject', childId ? { subjectId, childStudentProfileId: childId } : { subjectId });
 };
 
 const surveyTake = (params) => {
@@ -94,7 +118,12 @@ const ROUTES = {
   schedule: { STUDENT: () => tab('schedule'), PARENT: () => tab('schedule'), TEACHER: () => tab('schedule') },
   homework: { STUDENT: () => tab('homework'), PARENT: () => tab('homework'), TEACHER: () => tab('homework') },
   grades: { STUDENT: () => tab('diary'), PARENT: () => tab('grades'), TEACHER: () => tab('journal') },
-  subject: { STUDENT: () => tab('diary'), PARENT: () => tab('grades') },
+  // Оценка по предмету — сразу экран предмета: контекст четверти он доберёт сам (текущая четверть).
+  // Без предмета в данных — вкладка оценок, как раньше.
+  subject: {
+    STUDENT: (params) => subjectScreen(params, null) ?? tab('diary'),
+    PARENT: (params, childId) => (childId ? subjectScreen(params, childId) ?? tab('grades') : null),
+  },
   lesson: {
     STUDENT: ignoringChild(lessonCard),
     PARENT: withChild(lessonCard),
@@ -116,11 +145,17 @@ const ROUTES = {
   'homework-test': { STUDENT: ignoringChild(homeworkCard), PARENT: withChild(homeworkCard) },
   'survey-take': { STUDENT: surveyTake, PARENT: surveyTake },
   // Блок отзывов ушёл с главной в ленту «От учителей» — уведомление ведёт прямо в экран месяца.
-  feedback: { PARENT: withChild(monthlyFeedback) },
-  'lesson-grades': { TEACHER: ignoringChild(lessonCard) },
-  // Причина отсутствия (ABSENCE-REASON-001): запрос, решение и уточнение — родителю. Учителю ответ
-  // родителя приходит лентой панели, в приложении такого экрана нет — «Главная», как у незнакомого.
-  'absence-day': { PARENT: withChild(absenceDay) },
+  feedback: { PARENT: withChild(monthlyFeedback), TEACHER: teacherFeedback },
+  // Исправление работы — лист оценок урока: там флажок исправления и итоговая оценка.
+  'lesson-grades': {
+    TEACHER: (params) => {
+      const lessonInstanceId = positiveId(params.lessonId);
+      return lessonInstanceId ? screen('lesson-grades', { lessonInstanceId }) : null;
+    },
+  },
+  // Причина отсутствия (ABSENCE-REASON-001): запрос, решение и уточнение — родителю; ответ родителя —
+  // классному руководителю, в карточку дня.
+  'absence-day': { PARENT: withChild(absenceDay), TEACHER: homeroomAbsenceDay },
   'ai-report': { PARENT: withChild(aiReport) },
   // Решение администратора и новая заявка ведут в одну teacher detail-карточку.
   'teacher-requests': { TEACHER: (params) => {

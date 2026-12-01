@@ -120,6 +120,20 @@ const ICONS = {
   ABSENCE_REASON_CLARIFICATION: { icon: 'alertCircle', tone: 'red' },
   // Сводка об учёбе опубликована (ТЗ «AI-отчётность» §8). Переход — сама сводка (`ai-report`).
   AI_REPORT_PUBLISHED: { icon: 'fileText', tone: 'blue' },
+  // Виды, которым раньше не хватало своего значка, — в ленте они рисовались общим колокольчиком.
+  ABSENCE_REASON_RESPONDED: { icon: 'calendarCheck', tone: 'blue' },
+  ATTENDANCE_DEVIATION: { icon: 'alertTriangle', tone: 'red' },
+  LESSON_CHANGED: { icon: 'calendar', tone: 'blue' },
+  SCHEDULE_CHANGED: { icon: 'calendar', tone: 'blue' },
+  SCHEDULE_EVENT_PUBLISHED: { icon: 'calendar', tone: 'blue' },
+  SCHEDULE_EVENT_CHANGED: { icon: 'calendar', tone: 'blue' },
+  SCHEDULE_EVENT_CANCELLED: { icon: 'alertTriangle', tone: 'red' },
+  SURVEY_AVAILABLE: { icon: 'clipboardCheck', tone: 'blue' },
+  TEACHER_ATTENDANCE_START: { icon: 'calendarCheck', tone: 'orange' },
+  TEACHER_ATTENDANCE_NOT_PUBLISHED: { icon: 'calendarCheck', tone: 'red' },
+  TEACHER_DAY_SUMMARY: { icon: 'calendar', tone: 'blue' },
+  TEACHER_REVIEW_READY: { icon: 'clipboardCheck', tone: 'blue' },
+  GRADE_CORRECTION_CLOSED: { icon: 'check', tone: 'green' },
 };
 
 /**

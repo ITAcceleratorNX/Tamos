@@ -225,7 +225,7 @@ function Header({ title, onBack, onReadAll }) {
       paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8,
     }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Назад"
@@ -234,10 +234,19 @@ function Header({ title, onBack, onReadAll }) {
         >
           <Icon name="chevronLeft" size={16} color={c.ntToneBlue} strokeWidth={2.4} />
         </Pressable>
-        <Txt style={{ fontSize: 24, fontWeight: '800', color: c.blue }} numberOfLines={1}>{title}</Txt>
+        {/* Длинное имя подборки («Незавершённые действия») сначала ужимается, потом обрезается —
+            но не наезжает на «Прочитать все»: обе части строки делят ширину. */}
+        <Txt
+          style={{ flexShrink: 1, fontSize: 24, fontWeight: '800', color: c.blue }}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
+          {title}
+        </Txt>
       </View>
       {onReadAll ? (
-        <Pressable accessibilityRole="button" onPress={onReadAll} hitSlop={8}>
+        <Pressable accessibilityRole="button" onPress={onReadAll} hitSlop={8} style={{ flexShrink: 0, marginLeft: 12 }}>
           <Txt style={{ fontSize: 14, fontWeight: '600', color: c.ntToneBlue }}>Прочитать все</Txt>
         </Pressable>
       ) : null}

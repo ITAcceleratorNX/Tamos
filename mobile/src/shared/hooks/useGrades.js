@@ -306,13 +306,13 @@ export function useClassFinals({ classId, subjectId, academicPeriodId, subgroupI
  *
  * `childStudentProfileId` — контекст родителя; ученику он ничего не даёт.
  */
-export function useMySubjectGrades({ academicPeriodId = null, childStudentProfileId = null } = {}) {
+export function useMySubjectGrades({ academicPeriodId = null, childStudentProfileId = null, enabled = true } = {}) {
   const { token, role } = useAuth();
   const load = useCallback(
     () => gradesApi.mySubjects(token, { academicPeriodId, childStudentProfileId }),
     [token, academicPeriodId, childStudentProfileId],
   );
-  const resource = useGradeResource(load, Boolean(token && (role !== 'PARENT' || childStudentProfileId != null)));
+  const resource = useGradeResource(load, Boolean(enabled && token && (role !== 'PARENT' || childStudentProfileId != null)));
   const view = resource.data;
   return {
     ...resource, view,
@@ -386,8 +386,8 @@ export function useMySubjectDetail({
  * не должно ронять экран — ровно так же, как отметка посещаемости в расписании. Сбой
  * гасится, и карточка остаётся карточкой.
  *
- * За задание ставят одну оценку (уникальный индекс на бэке), но приходит список: правило
- * может измениться, а форма ответа — нет.
+ * Читается подтверждённый результат задания (`/api/homework-results/my`): та же форма значения,
+ * что у оценки, плюс `inJournal` — учтён ли он в основном журнале.
  *
  * Живёт на `useGradeResource`, как и остальные оценки ученика: открытая карточка сама
  * перечитывает оценку при возврате на экран и в приложение. Раньше она грузилась один раз,
@@ -396,7 +396,9 @@ export function useMySubjectDetail({
 export function useMyHomeworkGrade(homeworkId, { childStudentProfileId = null, enabled = true } = {}) {
   const { token } = useAuth();
   const load = useCallback(async () => {
-    const list = await gradesApi.myHomeworkGrades(token, homeworkId, { childStudentProfileId });
+    // Подтверждённый результат, а не только оценка журнала: учитель может оставить его вне
+    // основного журнала, и тогда карточка показывает значение с пометкой «не учитывается».
+    const list = await gradesApi.myHomeworkResults(token, [homeworkId], { childStudentProfileId });
     return (Array.isArray(list) ? list : [])[0] || null;
   }, [token, homeworkId, childStudentProfileId]);
   const resource = useGradeResource(load, Boolean(token && homeworkId && enabled));

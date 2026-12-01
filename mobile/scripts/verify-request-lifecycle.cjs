@@ -693,8 +693,8 @@ test('homework grade and open corrections refresh on focus and foreground, isola
     h.auth.role = role;
     let score = 4;
     let corrections = [{ id: 1, status: 'OPEN' }];
-    h.respond(url => url.startsWith('/api/grades/my/homework/')
-      ? [{ id: 5, scaleCode: String(score) }]
+    h.respond(url => url.startsWith('/api/homework-results/my?homeworkIds=7')
+      ? [{ homeworkId: 7, scaleCode: String(score), inJournal: true }]
       : corrections);
     const childId = role === 'PARENT' ? 10 : null;
     const { useMyHomeworkGrade } = h.load('src/shared/hooks/useGrades.js');
