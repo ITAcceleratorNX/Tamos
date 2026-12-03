@@ -20,6 +20,7 @@ import { useAppState } from '@shared/state/AppState';
 import { admissionsApi } from '../api/entranceApi';
 import { API_BASE_URL } from '../config';
 import { useAnticheat } from '../hooks/useAnticheat';
+import { useQuestionObservations } from '../hooks/useQuestionObservations';
 import { TestTimer, formatTime } from '../components/TestTimer';
 import { PrivacyOverlay } from '../components/PrivacyOverlay';
 import { QuestionBody } from '@shared/components/QuestionBody';
@@ -922,6 +923,7 @@ export function EntranceTestScreen({ attempt, onFinished }) {
   // the applicant was on (TZ §4) without re-creating callbacks on every navigation.
   const currentQuestionIdRef = useRef(null);
   currentQuestionIdRef.current = questions[index]?.id ?? null;
+  useQuestionObservations(attemptId, !submitting && !privacy, currentQuestionIdRef.current);
 
   useEffect(() => {
     const seed = {};

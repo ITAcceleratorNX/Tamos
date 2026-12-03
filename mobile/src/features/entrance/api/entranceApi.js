@@ -6,8 +6,11 @@ import {
   setEntranceToken,
 } from './entranceSession';
 
-async function request(path, options = {}) {
+async function request(path, options = {}, expectedToken) {
   const token = await getEntranceToken();
+  if (expectedToken !== undefined && (!expectedToken || token !== expectedToken)) {
+    const error = new Error("Сессия изменилась"); error.status = 401; throw error;
+  }
   try {
     return await sharedRequest(path, {
       ...options,
@@ -15,7 +18,7 @@ async function request(path, options = {}) {
       skipSessionExpiry: true,
     });
   } catch (e) {
-    if (e?.status === 401) {
+    if (e?.status === 401 && (expectedToken === undefined || await getEntranceToken() === expectedToken)) {
       await clearEntranceSession();
       const error = new Error('Сессия истекла. Войдите по коду заново.');
       error.status = 401;
@@ -72,6 +75,11 @@ export const admissionsApi = {
 
   submitAttempt: (attemptId) =>
     request(`/api/admissions/attempts/${attemptId}/submit`, { method: 'POST', body: {} }),
+
+  openObservations: (attemptId, requestId, token) =>
+    request(`/api/admissions/attempts/${attemptId}/interaction-sessions?requestId=${encodeURIComponent(requestId)}`, {method: 'POST'}, token),
+  sendObservations: (attemptId, sessionId, events, token) =>
+    request(`/api/admissions/attempts/${attemptId}/interaction-sessions/${encodeURIComponent(sessionId)}/events`, {method: 'POST', body: events, keepalive: true}, token),
 
   logEvent: async (attemptId, type, details, opts = {}) => {
     try {

@@ -24,6 +24,12 @@ function query(params = {}) {
 }
 
 export const homeworkApi = {
+  openObservations(token, homeworkId, requestId) {
+    return request(`/api/homework/${homeworkId}/interaction-sessions?requestId=${encodeURIComponent(requestId)}`, {method: 'POST', token});
+  },
+  sendObservations(token, homeworkId, sessionId, events) {
+    return request(`/api/homework/${homeworkId}/interaction-sessions/${encodeURIComponent(sessionId)}/events`, {method: 'POST', body: events, token});
+  },
   /**
    * Лента заданий учителя (005.1).
    *

@@ -17,6 +17,9 @@ import { QuestionBody } from '@shared/components/QuestionBody';
 import { RichText } from '@shared/components/RichText';
 import { useTheme } from '@shared/theme/ThemeContext';
 import { useHomeworkTest } from '@shared/hooks/useHomework';
+import { useAuth } from '@features/auth/AuthContext';
+import { homeworkApi } from '@shared/api/homeworkApi';
+import { useTestObservations } from '@shared/journal/useTestObservations';
 import { AnswerPhotos } from './AnswerPhotos';
 import { useHomeworkAnticheat } from './useHomeworkAnticheat';
 import { answeredCount, isAnswered, toSubmitPayload } from './homeworkTestModel';
@@ -68,6 +71,13 @@ export function StudentHomeworkTestScreen({ nav, payload }) {
   // пересоздавать из-за перелистывания подписку на AppState незачем.
   const currentQuestionId = useRef(null);
   currentQuestionId.current = list[index]?.id ?? null;
+  const { token } = useAuth();
+  const openObservations = useCallback(id => homeworkApi.openObservations(token, homeworkId, id), [token, homeworkId]);
+  const sendObservations = useCallback((id, events) => homeworkApi.sendObservations(token, homeworkId, id, events), [token, homeworkId]);
+  const recordObservation = useTestObservations({enabled: antiCheatEnabled && !sent && Boolean(token), questionId: currentQuestionId.current, open: openObservations, send: sendObservations});
+  const currentAnswers = useRef(answers);
+  currentAnswers.current = answers;
+
 
   const anticheat = useHomeworkAnticheat({
     enabled: antiCheatEnabled && !sent,
@@ -110,8 +120,11 @@ export function StudentHomeworkTestScreen({ nav, payload }) {
   const unanswered = list.length - answered;
 
   const setAnswer = useCallback((questionId, next) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: next }));
-  }, []);
+    if (JSON.stringify(currentAnswers.current[questionId] ?? {}) === JSON.stringify(next)) return;
+    currentAnswers.current = { ...currentAnswers.current, [questionId]: next };
+    setAnswers(currentAnswers.current);
+    recordObservation('ANSWER_CHANGED', questionId);
+  }, [recordObservation]);
 
   // Новый вопрос всегда начинается сверху: иначе после длинного вопроса следующий
   // открывается где-то с середины, и ребёнок не видит его текста.
