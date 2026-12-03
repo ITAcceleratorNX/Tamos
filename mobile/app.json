@@ -2,7 +2,7 @@
   "expo": {
     "name": "PhysTech",
     "slug": "fiztex",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "scheme": "fiztex",
