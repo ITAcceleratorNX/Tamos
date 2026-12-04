@@ -69,7 +69,7 @@ export function useHomeworkAnticheat({ enabled, homeworkId, mode = 'test', quest
         ? AppState.addEventListener('change', (next) => {
             const was = appState.current;
             appState.current = next;
-            if (/active/.test(was) && /inactive|background/.test(next)) {
+            if (was === 'active' && /inactive|background/.test(next)) {
               wasAway.current = true;
               log('APP_BACKGROUND');
               return;

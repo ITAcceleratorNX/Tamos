@@ -23,7 +23,7 @@ export function useAnticheat({ enabled, attemptId, onLogEvent, onPrivacy }) {
         });
 
     const sub = AppState.addEventListener('change', (next) => {
-      if (appState.current.match(/active/) && next.match(/inactive|background/)) {
+      if (appState.current === 'active' && next.match(/inactive|background/)) {
         wasBackground.current = true;
         // Fire before privacy overlay; keepalive helps the request survive app backgrounding.
         onLogEvent?.('app_background', `state:${next}`, true);
